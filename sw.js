@@ -1,5 +1,5 @@
 // Goofy Cam offline cache: app files plus the face finder, so it starts fast after the first visit.
-const CACHE = "goofy-cam-v5";
+const CACHE = "goofy-cam-v6";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -9,6 +9,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (url.pathname.startsWith("/api/")) return;
   const big = url.hostname.includes("jsdelivr") || url.hostname.includes("storage.googleapis.com") || url.hostname.includes("gstatic") || url.hostname.includes("googleapis");
   if (big) {   // cache first: these files never change for a pinned version
     e.respondWith(caches.open(CACHE).then(async c => (await c.match(e.request)) ||

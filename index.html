@@ -73,6 +73,9 @@ button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline
 /* control panel */
 .panel{position:relative;margin-top:-22px;z-index:5;background:var(--surface);border-top:1px solid var(--line);
   border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-direction:column;gap:12px}
+.panel.dance-on{max-height:none;overflow:auto}
+body.dance-mode .app{grid-template-rows:22dvh minmax(0,1fr)}
+body.dance-mode .stage-wrap{min-height:22dvh}
 .tabs{display:flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
 .tabs button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font-weight:700;font-size:16px}
 .tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -107,12 +110,42 @@ button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline
 .btn.primary{background:var(--accent);color:var(--accent-ink);border:0}
 .sheet-card .hint{color:var(--ink-3);font-size:14px;text-align:center;margin:0}
 
+/* Dance mode sits beside the existing filter controls and never replaces them. */
+.appmode{display:flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);position:sticky;top:0;z-index:3}
+.appmode button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font-weight:700;font-size:16px}
+.appmode button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.dance{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dance h2{font-family:var(--display);font-size:22px;margin:0}
+.dance p,.dance .note{color:var(--ink-2);margin:0;line-height:1.4;font-size:14px}
+.dance-status{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-s);padding:10px 12px;color:var(--ink-2);font-size:14px;line-height:1.4}
+.dance-status b{color:var(--accent)}
+.pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;font-size:15px;padding:8px 10px}
+.pick.primary{background:var(--accent);color:var(--accent-ink);border:0}
+.preview-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preview{background:#000;border:1px solid var(--line);border-radius:var(--r-s);min-height:120px;overflow:hidden;display:grid;place-items:center;color:var(--ink-3);font-size:13px;text-align:center;padding:8px}
+.preview img,.preview video{width:100%;height:140px;object-fit:cover;display:block}
+.samples{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.samples::-webkit-scrollbar{display:none}
+.samples button{flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;font-size:14px}
+.samples button[aria-pressed="true"]{border-color:var(--accent);background:#3A3220}
+.dance label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.dance select,.dance input[type="range"]{width:100%}
+.dance select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 10px}
+.progress{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-s);padding:12px}
+.progress .bar{height:8px;border-radius:999px;background:#111;overflow:hidden;margin-top:8px}
+.progress .bar i{display:block;height:100%;width:35%;background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:translateX(-20%)}50%{transform:translateX(180%)}}
+.ghost{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:transparent;font-weight:700}
+
 @media (min-width:900px){
   .app{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr)}
   .panel{position:static;margin-top:0;border-radius:0;border-top:0;border-left:1px solid var(--line);padding:20px;gap:16px;overflow:auto}
   .chips{flex-wrap:wrap;overflow:visible}
   .shoot{margin-top:auto}
   #stage{object-fit:contain}
+  .panel.dance-on{overflow:auto}
+  body.dance-mode .app{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}}
 </style>
@@ -136,13 +169,55 @@ button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline
         <h1>Goofy <b>Cam</b></h1>
         <p>Silly faces, big eyes, face swaps and funny voices. Take a picture or a video and send it to the family.</p>
         <button class="big" id="startBtn">Start the camera</button>
-        <div class="small-note" id="startNote">Your pictures stay on your phone.</div>
+        <button class="ghost" id="danceStartBtn">Make a dance video</button>
+        <div class="small-note" id="startNote">Filter pictures stay on your phone. Dance mode sends a photo and a dance clip to a free AI Space.</div>
       </div>
     </div>
   </div>
 
   <div class="panel" id="panel">
-    <div class="tabs" role="group" aria-label="Filter type">
+    <div class="appmode" role="group" aria-label="Goofy Cam mode">
+      <button data-app="filters" aria-pressed="true">Filters</button>
+      <button data-app="dance" aria-pressed="false">Dance</button>
+    </div>
+    <div class="dance" id="dancePanel" hidden>
+      <h2>Dance mode</h2>
+      <p>Turn a photo of a person into a dancing video. Pick a photo, pick a dance clip, then tap Generate.</p>
+      <div class="dance-status" id="danceBackend">Checking the free dance backend…</div>
+      <div class="preview-row">
+        <div class="preview" id="photoPreview">No photo yet</div>
+        <div class="preview" id="videoPreview">No dance clip yet</div>
+      </div>
+      <div class="pick-grid">
+        <button class="pick" id="pickPhotoBtn">Photo from library</button>
+        <button class="pick" id="snapPhotoBtn">Snap a photo</button>
+        <button class="pick" id="pickVideoBtn">Dance from library</button>
+        <button class="pick" id="recordDanceBtn">Record a dance</button>
+      </div>
+      <div class="samples" id="sampleClips" aria-label="Sample dance clips"></div>
+      <label>Dance style
+        <select id="danceMode">
+          <option value="animate">Animate the photo</option>
+          <option value="replace">Swap into the dance video</option>
+        </select>
+      </label>
+      <label>Seconds to generate: <span id="danceSecondsLabel">4</span>
+        <input type="range" id="danceSeconds" min="2" max="8" step="1" value="4">
+      </label>
+      <label id="falPickWrap" hidden>Backend
+        <select id="backendPick">
+          <option value="hf">Free Hugging Face</option>
+          <option value="fal">Faster fal.ai</option>
+        </select>
+      </label>
+      <button class="big" id="generateDanceBtn">Generate dance video</button>
+      <div class="progress" id="danceProgress" hidden>
+        <div id="danceProgressText">Making your dance video…</div>
+        <div class="bar"><i></i></div>
+      </div>
+      <p class="note" id="danceNote">Free generations can take 1–2 minutes. Use a clear photo of one person and a short dance clip with the whole body visible.</p>
+    </div>
+    <div class="tabs" id="filterTabs" role="group" aria-label="Filter type">
       <button data-tab="stickers" aria-pressed="true">Stickers</button>
       <button data-tab="warps" aria-pressed="false">Warps</button>
       <button data-tab="swap" aria-pressed="false">Swap</button>
@@ -165,6 +240,8 @@ button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline
 </div>
 
 <input type="file" id="photoPick" accept="image/*" hidden>
+<input type="file" id="dancePhotoPick" accept="image/*" hidden>
+<input type="file" id="danceVideoPick" accept="video/*" hidden>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card">
@@ -645,7 +722,7 @@ $("#startBtn").onclick = async () => {
   } catch (e) {
     btn.disabled = false; btn.textContent = "Try again"; note.textContent = "Couldn't load the face finder. Check your signal and try again."; return;
   }
-  $("#start").hidden = true; running = true; requestAnimationFrame(loop);
+  $("#start").hidden = true; running = true; setAppMode("filters"); requestAnimationFrame(loop);
 };
 
 /* ---------- filter chips ---------- */
@@ -828,6 +905,189 @@ $("#shareBtn").onclick = async () => {
   try { await navigator.share({ files: [new File([lastBlob], fileName(lastKind, lastBlob), { type: lastBlob.type })], title: "Goofy Cam" }); }
   catch (e) { /* closed the share sheet */ }
 };
+
+/* ---------- dance mode ---------- */
+let appMode = "filters";
+let dancePhoto = null, danceVideo = null, dancePoll = null, danceRecorder = null;
+let danceInfo = null;
+
+function setFilterUi(on) {
+  $("#filterTabs").hidden = !on;
+  $("#chips").hidden = !on;
+  $(".shoot").hidden = !on;
+  if (!on) $("#voiceRow").hidden = true;
+  else $("#voiceRow").hidden = tab !== "voice";
+}
+function setAppMode(mode) {
+  appMode = mode;
+  document.querySelectorAll(".appmode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.app === mode));
+  $("#dancePanel").hidden = mode !== "dance";
+  $("#panel").classList.toggle("dance-on", mode === "dance");
+  document.body.classList.toggle("dance-mode", mode === "dance");
+  $("#panel").scrollTop = 0;
+  setFilterUi(mode === "filters");
+  if (mode === "dance") {
+    setTip("");
+    refreshDanceInfo();
+  } else if (!running) {
+    $("#start").hidden = false;
+  } else {
+    renderChips();
+  }
+}
+document.querySelectorAll(".appmode button").forEach(b => b.onclick = () => setAppMode(b.dataset.app));
+
+function showDancePreview(kind, blob) {
+  const box = kind === "photo" ? $("#photoPreview") : $("#videoPreview");
+  box.innerHTML = "";
+  const url = URL.createObjectURL(blob);
+  if (kind === "photo") {
+    const img = Object.assign(new Image(), { src: url, alt: "Dance photo" });
+    box.append(img);
+  } else {
+    const vid = Object.assign(document.createElement("video"), { src: url, muted: true, playsInline: true, loop: true, autoplay: true, controls: true });
+    box.append(vid);
+  }
+}
+async function ensureDanceCamera() {
+  if (camStream && video.readyState >= 2) return true;
+  try { await startCamera(); return true; }
+  catch (e) { flashTip("Allow camera access to snap a photo or record a dance."); return false; }
+}
+async function refreshDanceInfo() {
+  try {
+    danceInfo = await fetch("/api/dance/info").then(r => r.json());
+    const fal = danceInfo.falConfigured;
+    $("#falPickWrap").hidden = !fal;
+    const usingFal = fal && $("#backendPick").value === "fal";
+    const backend = usingFal ? "fal.ai (optional faster paid path)" : "Free Hugging Face ZeroGPU";
+    const token = danceInfo.hfTokenConfigured ? "HF_TOKEN is set." : "No HF_TOKEN yet — anonymous free quota is small.";
+    const live = danceInfo.hfLive ? "Space is live." : "Space looks offline right now.";
+    $("#danceBackend").innerHTML = `<b>${backend}</b><br>${danceInfo.hfSpace || "Wan 2.2 Animate"} · ${live} ${token}`;
+    $("#danceNote").textContent = usingFal
+      ? "fal.ai is faster and unqueued. Wan Animate on fal usually returns silent video."
+      : "Free Hugging Face can take 1–2 minutes and may wait in a queue. The free Wan Space keeps sound from your dance clip when it has audio. Add a free HF_TOKEN in Railway for a higher daily quota.";
+    $("#danceSeconds").max = usingFal ? 12 : 8;
+    if (Number($("#danceSeconds").value) > Number($("#danceSeconds").max)) $("#danceSeconds").value = $("#danceSeconds").max;
+    $("#danceSecondsLabel").textContent = $("#danceSeconds").value;
+  } catch (e) {
+    $("#danceBackend").textContent = "Could not reach the dance backend. Check your connection and try again.";
+  }
+}
+async function loadDanceSamples() {
+  try {
+    const data = await fetch("/api/dance/samples").then(r => r.json());
+    const box = $("#sampleClips"); box.innerHTML = "";
+    for (const sample of data.samples || []) {
+      const b = document.createElement("button");
+      b.textContent = sample.label; b.setAttribute("aria-pressed", "false");
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const blob = await fetch(sample.url).then(r => { if (!r.ok) throw new Error("sample"); return r.blob(); });
+          danceVideo = new File([blob], `${sample.id}.mp4`, { type: "video/mp4" });
+          showDancePreview("video", danceVideo);
+          [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b));
+        } catch (e) { flashTip("Couldn't load that sample dance clip."); }
+        b.disabled = false;
+      };
+      box.append(b);
+    }
+  } catch (e) {}
+}
+
+$("#danceStartBtn").onclick = () => { $("#start").hidden = true; setAppMode("dance"); loadDanceSamples(); };
+$("#pickPhotoBtn").onclick = () => $("#dancePhotoPick").click();
+$("#pickVideoBtn").onclick = () => $("#danceVideoPick").click();
+$("#dancePhotoPick").onchange = e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  dancePhoto = file; showDancePreview("photo", file);
+};
+$("#danceVideoPick").onchange = e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  danceVideo = file; showDancePreview("video", file);
+  [...$("#sampleClips").children].forEach(x => x.setAttribute("aria-pressed", "false"));
+};
+$("#snapPhotoBtn").onclick = async () => {
+  if (!(await ensureDanceCamera())) return;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth || 720; c.height = video.videoHeight || 1280;
+  const x = c.getContext("2d");
+  if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); }
+  x.drawImage(video, 0, 0, c.width, c.height);
+  c.toBlob(b => { dancePhoto = new File([b], "snap.jpg", { type: "image/jpeg" }); showDancePreview("photo", b); }, "image/jpeg", .92);
+};
+$("#recordDanceBtn").onclick = async () => {
+  const btn = $("#recordDanceBtn");
+  if (danceRecorder) { danceRecorder.stop(); return; }
+  if (!(await ensureDanceCamera())) return;
+  const mime = pickMime(["video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"]);
+  const tracks = [...camStream.getVideoTracks()];
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    tracks.push(...mic.getAudioTracks());
+  } catch (e) {}
+  danceRecorder = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime } : {});
+  const parts = [];
+  danceRecorder.ondataavailable = e => e.data.size && parts.push(e.data);
+  danceRecorder.onstop = () => {
+    const blob = new Blob(parts, { type: danceRecorder.mimeType || "video/webm" });
+    danceVideo = new File([blob], blob.type.includes("mp4") ? "dance.mp4" : "dance.webm", { type: blob.type });
+    showDancePreview("video", blob);
+    btn.textContent = "Record a dance";
+    danceRecorder = null;
+  };
+  danceRecorder.start(250);
+  btn.textContent = "Stop recording";
+  setTimeout(() => danceRecorder?.stop(), 8000);
+};
+$("#danceSeconds").oninput = () => { $("#danceSecondsLabel").textContent = $("#danceSeconds").value; };
+$("#backendPick").onchange = () => refreshDanceInfo();
+
+async function pollDanceJob(id) {
+  const started = Date.now();
+  while (Date.now() - started < 8 * 60 * 1000) {
+    const job = await fetch(`/api/dance/jobs/${id}`).then(r => r.json());
+    $("#danceProgressText").textContent = job.message || "Working…";
+    if (job.status === "done") {
+      const blob = await fetch(job.resultUrl).then(r => r.blob());
+      $("#danceProgress").hidden = true;
+      $("#generateDanceBtn").disabled = false;
+      showResult(blob, "video");
+      $("#sheetHint").textContent = job.audioNote || "Share lets you text it or save it to your Gallery.";
+      return;
+    }
+    if (job.status === "error") throw new Error(job.message || "Dance generation failed.");
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  throw new Error("This dance is taking too long. Try a shorter clip.");
+}
+$("#generateDanceBtn").onclick = async () => {
+  if (!dancePhoto) { flashTip("Pick or snap a photo first."); return; }
+  if (!danceVideo) { flashTip("Pick, record, or choose a sample dance clip."); return; }
+  const btn = $("#generateDanceBtn");
+  btn.disabled = true;
+  $("#danceProgress").hidden = false;
+  $("#danceProgressText").textContent = "Sending your photo and dance clip…";
+  try {
+    const form = new FormData();
+    form.append("image", dancePhoto, dancePhoto.name || "photo.jpg");
+    form.append("video", danceVideo, danceVideo.name || "dance.mp4");
+    form.append("mode", $("#danceMode").value);
+    form.append("seconds", $("#danceSeconds").value);
+    form.append("backend", danceInfo?.falConfigured ? $("#backendPick").value : "hf");
+    const res = await fetch("/api/dance/jobs", { method: "POST", body: form });
+    const job = await res.json();
+    if (!res.ok) throw new Error(job.error || "Could not start the dance job.");
+    await pollDanceJob(job.id);
+  } catch (e) {
+    $("#danceProgress").hidden = true;
+    btn.disabled = false;
+    flashTip(e.message || "Dance generation failed.");
+    $("#danceNote").textContent = e.message || "Dance generation failed.";
+  }
+};
+loadDanceSamples();
 
 /* ---------- misc ---------- */
 document.addEventListener("visibilitychange", () => { if (document.hidden && recorder) recorder.stop(); });
