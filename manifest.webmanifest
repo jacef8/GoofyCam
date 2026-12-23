@@ -1,7 +1,7 @@
 {
   "name": "Goofy Cam",
   "short_name": "Goofy Cam",
-  "description": "Silly face filters, face swaps and funny voices.",
+  "description": "Silly face filters, face swaps, funny voices, and AI dance videos.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
