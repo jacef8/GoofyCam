@@ -73,9 +73,9 @@ button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline
 /* control panel */
 .panel{position:relative;margin-top:-22px;z-index:5;background:var(--surface);border-top:1px solid var(--line);
   border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-direction:column;gap:12px}
-.panel.dance-on{max-height:none;overflow:auto}
-body.dance-mode .app{grid-template-rows:22dvh minmax(0,1fr)}
-body.dance-mode .stage-wrap{min-height:22dvh}
+.panel.dance-on{max-height:none;overflow:hidden;min-height:0}
+body.dance-mode .app{grid-template-rows:16dvh minmax(0,1fr)}
+body.dance-mode .stage-wrap{min-height:16dvh}
 .tabs{display:flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
 .tabs button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font-weight:700;font-size:16px}
 .tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -111,21 +111,24 @@ body.dance-mode .stage-wrap{min-height:22dvh}
 .sheet-card .hint{color:var(--ink-3);font-size:14px;text-align:center;margin:0}
 
 /* Dance mode sits beside the existing filter controls and never replaces them. */
-.appmode{display:flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);position:sticky;top:0;z-index:3}
+.appmode{display:flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);flex:0 0 auto}
 .appmode button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font-weight:700;font-size:16px}
 .appmode button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.dance{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dance{display:flex;flex-direction:column;gap:12px;flex:1 1 auto;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:16px;scroll-padding-bottom:16px}
 .dance h2{font-family:var(--display);font-size:22px;margin:0}
 .dance p,.dance .note{color:var(--ink-2);margin:0;line-height:1.4;font-size:14px}
+.dance .step{font-family:var(--display);font-size:18px;margin:4px 0 0}
+.dance .step-help{color:var(--ink-3);font-size:13px;margin:0}
 .dance-status{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-s);padding:10px 12px;color:var(--ink-2);font-size:14px;line-height:1.4}
 .dance-status b{color:var(--accent)}
 .pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pick{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;font-size:15px;padding:8px 10px}
 .pick.primary{background:var(--accent);color:var(--accent-ink);border:0}
-.preview-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.preview{background:#000;border:1px solid var(--line);border-radius:var(--r-s);min-height:120px;overflow:hidden;display:grid;place-items:center;color:var(--ink-3);font-size:13px;text-align:center;padding:8px}
-.preview img,.preview video{width:100%;height:140px;object-fit:cover;display:block}
-.samples{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.preview{background:#000;border:1px solid var(--line);border-radius:var(--r-s);min-height:112px;overflow:hidden;display:grid;place-items:center;color:var(--ink-3);font-size:13px;text-align:center;padding:8px}
+.preview img{width:100%;height:140px;object-fit:cover;display:block}
+.preview video{width:100%;max-height:220px;height:auto;object-fit:contain;display:block;background:#000}
+.dance .note.error{color:#fff;background:#3A1D24;border:1px solid var(--rec);border-radius:var(--r-s);padding:10px 12px;scroll-margin:12px}
+.samples{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 0 auto;min-height:44px}
 .samples::-webkit-scrollbar{display:none}
 .samples button{flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;font-size:14px}
 .samples button[aria-pressed="true"]{border-color:var(--accent);background:#3A3220}
@@ -144,7 +147,7 @@ body.dance-mode .stage-wrap{min-height:22dvh}
   .chips{flex-wrap:wrap;overflow:visible}
   .shoot{margin-top:auto}
   #stage{object-fit:contain}
-  .panel.dance-on{overflow:auto}
+  .panel.dance-on{overflow:hidden}
   body.dance-mode .app{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}}
@@ -182,19 +185,24 @@ body.dance-mode .stage-wrap{min-height:22dvh}
     </div>
     <div class="dance" id="dancePanel" hidden>
       <h2>Dance mode</h2>
-      <p>Turn a photo of a person into a dancing video. Pick a photo, pick a dance clip, then tap Generate.</p>
+      <p>Make the person in a photo copy a real dance. Choose a photo, choose the dance moves, then tap Generate.</p>
       <div class="dance-status" id="danceBackend">Checking the free dance backend…</div>
-      <div class="preview-row">
-        <div class="preview" id="photoPreview">No photo yet</div>
-        <div class="preview" id="videoPreview">No dance clip yet</div>
-      </div>
+      <div class="step">Step 1: Person photo</div>
+      <p class="step-help">This is the person who will dance.</p>
+      <div class="preview" id="photoPreview">No photo yet</div>
       <div class="pick-grid">
-        <button class="pick" id="pickPhotoBtn">Photo from library</button>
-        <button class="pick" id="snapPhotoBtn">Snap a photo</button>
-        <button class="pick" id="pickVideoBtn">Dance from library</button>
-        <button class="pick" id="recordDanceBtn">Record a dance</button>
+        <button class="pick" id="pickPhotoBtn">Pick photo</button>
+        <button class="pick" id="snapPhotoBtn">Snap photo</button>
       </div>
-      <div class="samples" id="sampleClips" aria-label="Sample dance clips"></div>
+      <div class="step">Step 2: Dance moves</div>
+      <p class="step-help">Upload a dance video, record yourself, or pick a preset dance below.</p>
+      <div class="preview" id="videoPreview">No dance moves yet</div>
+      <div class="pick-grid">
+        <button class="pick" id="pickVideoBtn">Upload dance video</button>
+        <button class="pick" id="recordDanceBtn">Record yourself</button>
+      </div>
+      <p class="step-help">Preset dances</p>
+      <div class="samples" id="sampleClips" aria-label="Preset dance clips"></div>
       <label>Dance style
         <select id="danceMode">
           <option value="animate">Animate the photo</option>
@@ -215,7 +223,7 @@ body.dance-mode .stage-wrap{min-height:22dvh}
         <div id="danceProgressText">Making your dance video…</div>
         <div class="bar"><i></i></div>
       </div>
-      <p class="note" id="danceNote">Free generations can take 1–2 minutes. Use a clear photo of one person and a short dance clip with the whole body visible.</p>
+      <p class="note" id="danceNote">Free generations can take 1–2 minutes. Use a clear photo of one person and a short full-body dance clip.</p>
     </div>
     <div class="tabs" id="filterTabs" role="group" aria-label="Filter type">
       <button data-tab="stickers" aria-pressed="true">Stickers</button>
@@ -793,6 +801,12 @@ $("#photoPick").onchange = async e => {
   } catch (err) { flashTip("Couldn't read that picture."); }
 };
 function flashTip(t) { setTip(t); setTimeout(() => setTip(""), 2500); }
+function danceNotice(t, isError = false) {
+  const note = $("#danceNote");
+  note.classList.toggle("error", isError);
+  note.textContent = t;
+  note.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 
 /* ---------- voice ---------- */
 let actx = null, micStream = null, voiceDest = null, nodes = null;
@@ -952,7 +966,7 @@ function showDancePreview(kind, blob) {
 async function ensureDanceCamera() {
   if (camStream && video.readyState >= 2) return true;
   try { await startCamera(); return true; }
-  catch (e) { flashTip("Allow camera access to snap a photo or record a dance."); return false; }
+  catch (e) { danceNotice("Allow camera access to snap a photo or record yourself.", true); return false; }
 }
 async function refreshDanceInfo() {
   try {
@@ -964,9 +978,10 @@ async function refreshDanceInfo() {
     const token = danceInfo.hfTokenConfigured ? "HF_TOKEN is set." : "No HF_TOKEN yet — anonymous free quota is small.";
     const live = danceInfo.hfLive ? "Space is live." : "Space looks offline right now.";
     $("#danceBackend").innerHTML = `<b>${backend}</b><br>${danceInfo.hfSpace || "Wan 2.2 Animate"} · ${live} ${token}`;
+    $("#danceNote").classList.remove("error");
     $("#danceNote").textContent = usingFal
       ? "fal.ai is faster and unqueued. Wan Animate on fal usually returns silent video."
-      : "Free Hugging Face can take 1–2 minutes and may wait in a queue. The free Wan Space keeps sound from your dance clip when it has audio. Add a free HF_TOKEN in Railway for a higher daily quota.";
+      : "Free Hugging Face can take 1–2 minutes and may wait in a queue. If the free daily quota is used up, add a free HF_TOKEN in Railway. No credit card is needed.";
     $("#danceSeconds").max = usingFal ? 12 : 8;
     if (Number($("#danceSeconds").value) > Number($("#danceSeconds").max)) $("#danceSeconds").value = $("#danceSeconds").max;
     $("#danceSecondsLabel").textContent = $("#danceSeconds").value;
@@ -988,7 +1003,7 @@ async function loadDanceSamples() {
           danceVideo = new File([blob], `${sample.id}.mp4`, { type: "video/mp4" });
           showDancePreview("video", danceVideo);
           [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b));
-        } catch (e) { flashTip("Couldn't load that sample dance clip."); }
+        } catch (e) { danceNotice("Couldn't load that preset dance clip.", true); }
         b.disabled = false;
       };
       box.append(b);
@@ -1034,7 +1049,7 @@ $("#recordDanceBtn").onclick = async () => {
     const blob = new Blob(parts, { type: danceRecorder.mimeType || "video/webm" });
     danceVideo = new File([blob], blob.type.includes("mp4") ? "dance.mp4" : "dance.webm", { type: blob.type });
     showDancePreview("video", blob);
-    btn.textContent = "Record a dance";
+    btn.textContent = "Record yourself";
     danceRecorder = null;
   };
   danceRecorder.start(250);
@@ -1063,8 +1078,8 @@ async function pollDanceJob(id) {
   throw new Error("This dance is taking too long. Try a shorter clip.");
 }
 $("#generateDanceBtn").onclick = async () => {
-  if (!dancePhoto) { flashTip("Pick or snap a photo first."); return; }
-  if (!danceVideo) { flashTip("Pick, record, or choose a sample dance clip."); return; }
+  if (!dancePhoto) { danceNotice("Step 1: pick or snap a person photo first.", true); return; }
+  if (!danceVideo) { danceNotice("Step 2: upload a dance video, record yourself, or pick a preset dance.", true); return; }
   const btn = $("#generateDanceBtn");
   btn.disabled = true;
   $("#danceProgress").hidden = false;
@@ -1083,8 +1098,7 @@ $("#generateDanceBtn").onclick = async () => {
   } catch (e) {
     $("#danceProgress").hidden = true;
     btn.disabled = false;
-    flashTip(e.message || "Dance generation failed.");
-    $("#danceNote").textContent = e.message || "Dance generation failed.";
+    danceNotice(e.message || "Dance generation failed.", true);
   }
 };
 loadDanceSamples();

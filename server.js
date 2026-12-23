@@ -33,9 +33,11 @@ const TYPES = {
 };
 
 const SAMPLE_CLIPS = [
-  { id: "dream", label: "Dream dance", file: "dream.mp4" },
-  { id: "desi", label: "Desi groove", file: "desi.mp4" },
-  { id: "martial", label: "Action moves", file: "martialart.mp4" },
+  { id: "hiphop", label: "Hip-hop groove", file: "hiphop.mp4" },
+  { id: "street", label: "Studio hip-hop", file: "street.mp4" },
+  { id: "groove", label: "Studio groove", file: "groove.mp4" },
+  { id: "breakdance", label: "Breakdance", file: "breakdance.mp4" },
+  { id: "outdoor", label: "Street groove", file: "outdoor.mp4" },
 ];
 
 const jobs = new Map();
@@ -49,6 +51,43 @@ function json(res, code, body) {
     "Content-Length": Buffer.byteLength(data),
   });
   res.end(data);
+}
+
+function sendVideo(req, res, file, extraHeaders = {}) {
+  fs.stat(file, (err, st) => {
+    if (err) {
+      if (!res.headersSent) json(res, 404, { error: "Could not load that video." });
+      return;
+    }
+    const size = st.size;
+    const range = req.headers.range;
+    const headers = {
+      "Content-Type": "video/mp4",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": extraHeaders["Cache-Control"] || "public, max-age=3600",
+      ...extraHeaders,
+    };
+    if (range) {
+      const match = /bytes=(\d*)-(\d*)/.exec(range);
+      let start = match && match[1] ? Number(match[1]) : 0;
+      let end = match && match[2] ? Number(match[2]) : size - 1;
+      if (!match || Number.isNaN(start) || Number.isNaN(end) || start >= size || end >= size || start > end) {
+        res.writeHead(416, { "Content-Range": `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, {
+        ...headers,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": end - start + 1,
+      });
+      if (req.method === "HEAD") return res.end();
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, { ...headers, "Content-Length": size });
+    if (req.method === "HEAD") return res.end();
+    fs.createReadStream(file).pipe(res);
+  });
 }
 
 function hfHeaders(extra = {}) {
@@ -195,12 +234,12 @@ function friendlyHfError(raw) {
   if (!text || text === "null") {
     return HF_TOKEN
       ? "The free Hugging Face Space could not start this dance. It may be busy or out of daily ZeroGPU quota. Wait a bit and try again."
-      : "The free Hugging Face Space could not start this dance. Anonymous ZeroGPU quota is often used up for the day. Add a free HF_TOKEN in Railway (no credit card) for a higher daily quota, then try again.";
+      : "The free Hugging Face Space could not start this dance. Anonymous ZeroGPU quota is used up for today. Add a free HF_TOKEN in Railway (create one at huggingface.co/settings/tokens, no credit card), then try again.";
   }
   if (lower.includes("quota") || lower.includes("exceeded") || lower.includes("zerogpu")) {
     return HF_TOKEN
       ? "Today's free Hugging Face ZeroGPU quota is used up. Try again after it resets, or add FAL_KEY in Railway for faster paid generations."
-      : "The free Hugging Face ZeroGPU quota is used up. Add a free HF_TOKEN in Railway for more daily generations, or try again tomorrow.";
+      : "The free Hugging Face ZeroGPU quota is used up. Other free Wan Spaces share that same anonymous daily limit, so switching Spaces will not help. Add a free HF_TOKEN in Railway (huggingface.co/settings/tokens, no credit card) for more daily generations, or try again tomorrow.";
   }
   if (lower.includes("queue") || lower.includes("busy") || lower.includes("gpu")) {
     return "The free Hugging Face Space is busy right now. Wait a minute and try again.";
@@ -490,19 +529,12 @@ async function handleApi(req, res, url) {
     return json(res, 200, { samples: SAMPLE_CLIPS.map(({ id, label }) => ({ id, label, url: `/api/dance/samples/${id}` })) });
   }
 
-  const sampleMatch = url.pathname.match(/^\/api\/dance\/samples\/([a-z]+)$/);
-  if (req.method === "GET" && sampleMatch) {
+  const sampleMatch = url.pathname.match(/^\/api\/dance\/samples\/([a-z0-9-]+)$/);
+  if ((req.method === "GET" || req.method === "HEAD") && sampleMatch) {
     const sample = SAMPLE_CLIPS.find(s => s.id === sampleMatch[1]);
     if (!sample) return json(res, 404, { error: "Unknown sample clip." });
-    try {
-      const upstream = await fetch(`https://huggingface.co/spaces/${HF_SPACE_ID}/resolve/main/examples/${sample.file}`);
-      if (!upstream.ok) return json(res, 502, { error: "Could not load that sample dance clip." });
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      res.writeHead(200, { "Content-Type": "video/mp4", "Cache-Control": "public, max-age=3600", "Content-Length": buf.length });
-      return res.end(buf);
-    } catch {
-      return json(res, 502, { error: "Could not load that sample dance clip." });
-    }
+    sendVideo(req, res, path.join(__dirname, "samples", sample.file));
+    return;
   }
 
   if (req.method === "POST" && url.pathname === "/api/dance/jobs") {
@@ -570,18 +602,15 @@ async function handleApi(req, res, url) {
   if (jobMatch) {
     const job = jobs.get(jobMatch[1]);
     if (!job) return json(res, 404, { error: "That dance job expired or was not found." });
-    if (req.method === "GET" && jobMatch[2] === "result") {
+    if ((req.method === "GET" || req.method === "HEAD") && jobMatch[2] === "result") {
       if (job.status !== "done" || !fs.existsSync(job.resultPath)) {
         return json(res, 409, { error: "That dance video is not ready yet." });
       }
-      const buf = fs.readFileSync(job.resultPath);
-      res.writeHead(200, {
-        "Content-Type": "video/mp4",
+      sendVideo(req, res, job.resultPath, {
         "Cache-Control": "no-store",
-        "Content-Length": buf.length,
         "Content-Disposition": 'inline; filename="goofy-dance.mp4"',
       });
-      return res.end(buf);
+      return;
     }
     if (req.method === "GET") return json(res, 200, jobPublic(job));
   }
